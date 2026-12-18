@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import type { EvidenceType } from "./evidence.js";
+import type { RecallDeliverySummary } from "./recall-delivery-summary.js";
 
 export const AUDIT_ACTIONS = [
   "write",
@@ -94,6 +95,10 @@ export interface AuditMetadata {
   reason?: string;
   /** Closed omission/refusal reason codes; never free text. */
   reasons?: string[];
+  /** One-per-operation automatic-recall delivery summary (diagnose change,
+   * tasks 2.1-2.2): counts/enums/durations only, attached to exactly one
+   * recall entry per operationId. Legacy entries simply lack it. */
+  recallDeliverySummary?: RecallDeliverySummary;
   rejectedCount?: number;
   replacementMemoryId?: string;
   /** Number of results the backend returned (task 5.6). */
@@ -156,6 +161,7 @@ const ALLOWED_METADATA_KEYS = new Set([
   "feedbackMode",
   "injectedCount",
   "blockedCount",
+  "recallDeliverySummary",
   "invalidProposals",
   "kind",
   "mode",

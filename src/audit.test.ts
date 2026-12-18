@@ -291,4 +291,65 @@ describe("bounded T1 audit metadata", () => {
       "recall",
     ]);
   });
+
+  it("round-trips a recall delivery summary and keeps legacy entries readable (task 2.4)", () => {
+    const statePath = join(createTemporaryDirectory(), "audit.json");
+    const summary = {
+      durationMs: 42,
+      failedQueryCount: 0,
+      finalCount: 0,
+      mergedCount: 0,
+      outcome: "empty" as const,
+      queryCount: 2,
+      rawHitCount: 0,
+      succeededQueryCount: 2,
+      version: 1 as const,
+      projections: [
+        {
+          budgetChars: 900,
+          reason: "absent",
+          scope: "global" as const,
+          status: "omitted" as const,
+        },
+        {
+          budgetChars: 900,
+          scope: "project" as const,
+          status: "unavailable" as const,
+        },
+      ],
+    };
+    const writer = createAuditLog({
+      statePath,
+    });
+    writer.record("recall", {
+      operationId: "op-new",
+      recallDeliverySummary: summary,
+      resultCount: 0,
+    });
+    // A legacy-shaped entry written by an older reader path stays intact.
+    writer.record("recall", {
+      operationId: "op-old",
+      resultCount: 3,
+    });
+
+    const reloaded = createAuditLog({
+      statePath,
+    });
+    const entries = reloaded.list();
+    expect(entries).toHaveLength(2);
+    expect(entries[0]?.metadata.recallDeliverySummary).toEqual(summary);
+    expect(entries[0]?.metadata.resultCount).toBe(0);
+    expect(entries[1]?.metadata.recallDeliverySummary).toBeUndefined();
+    expect(entries[1]?.metadata.resultCount).toBe(3);
+
+    // Re-appending after reload must not strip the nested summary.
+    reloaded.record("write", {
+      kind: "global_preference",
+      status: "stored",
+    });
+    const again = createAuditLog({
+      statePath,
+    }).list();
+    expect(again[0]?.metadata.recallDeliverySummary).toEqual(summary);
+  });
 });

@@ -13,11 +13,7 @@ export interface SleepExecutionRequest {
 }
 
 export type SleepExecutionMode =
-  | "dedicated"
-  | "session-model"
-  | "mechanical"
-  | "none"
-  | "disabled";
+  "dedicated" | "session-model" | "mechanical" | "none" | "disabled";
 
 export interface SleepExecutionResult {
   executed: boolean;

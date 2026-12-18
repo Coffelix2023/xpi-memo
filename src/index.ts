@@ -86,6 +86,7 @@ import {
 } from "./mental-model/definitions.js";
 import {
   deliverMentalModels,
+  MENTAL_MODEL_DELIVERY_BUDGETS,
   type MentalModelDelivery,
 } from "./mental-model/delivery.js";
 import {
@@ -154,6 +155,12 @@ import {
 } from "./pending-rescan.ts";
 import { projectProfile, renderProfileInjection } from "./profile.ts";
 import type { RecallItem, RecallResponse } from "./recall.ts";
+import {
+  buildRecallDeliverySummary,
+  deliverySummariesByOperation,
+  isRecallDeliverySummary,
+  type RecallDeliverySummary,
+} from "./recall-delivery-summary.ts";
 import { decideRecall, type RecallPolicy } from "./recall-policy.ts";
 import { rankRecallResults } from "./recall-ranking.ts";
 import { loadRegistry, registryPath } from "./registry.ts";
@@ -2349,18 +2356,36 @@ function securityForAudit(entries: readonly AuditEntry[]): MemoryStatus["securit
   let policyVersion: string | undefined;
   const count = (value: number | undefined): number =>
     typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+  const summaries = deliverySummariesByOperation(entries);
   for (const entry of entries) {
     const metadata = entry.metadata;
     recallBlocked += count(metadata.blockedCount);
     recallOmitted += count(metadata.omittedCount);
-    if (
-      entry.action === "recall" &&
-      metadata.status === "no-hits" &&
-      !metadata.blockedCount
-    )
-      backendNoHitCount += 1;
-    if (entry.action === "recall" && metadata.status === "no-backend")
-      backendNotRunCount += 1;
+    // Per-operation evidence (diagnose change, task 2.4): a summarized
+    // operation counts once, from its summary outcome — raw-zero ("empty")
+    // is a backend no-hit, final-zero with raw hits is not; carrier-only
+    // blocked counts fall back to the summary when the legacy field is
+    // absent. Legacy entries keep per-entry status counting.
+    const operationId = metadata.operationId;
+    const summary =
+      typeof operationId === "string" ? summaries.get(operationId) : undefined;
+    if (entry.action === "recall" && summary) {
+      if (isRecallDeliverySummary(metadata.recallDeliverySummary)) {
+        if (metadata.blockedCount === undefined)
+          recallBlocked += count(summary.blockedCount);
+        if (summary.outcome === "empty") backendNoHitCount += 1;
+        else if (summary.outcome === "no-backend") backendNotRunCount += 1;
+      }
+    } else {
+      if (
+        entry.action === "recall" &&
+        metadata.status === "no-hits" &&
+        !metadata.blockedCount
+      )
+        backendNoHitCount += 1;
+      if (entry.action === "recall" && metadata.status === "no-backend")
+        backendNotRunCount += 1;
+    }
     if (entry.action === "rejection" && metadata.status === "routing_rejected")
       routingRejectionCount += 1;
     if (entry.action === "fallback" && metadata.status === "degraded")
@@ -2494,15 +2519,40 @@ async function statusForContext(
     | undefined;
   if (!lastRecall) {
     backendState = undefined;
-  } else if (lastRecall.metadata.status === "no-backend") {
-    backendState = "backend-not-run";
-  } else if (
-    lastRecall.metadata.status === "no-hits" ||
-    (lastRecall.metadata.resultCount ?? 0) === 0
-  ) {
-    backendState = "backend-queried-no-hits";
   } else {
-    backendState = "backend-queried-with-hits";
+    // Prefer the newest operation summary (diagnose change, task 2.4): it
+    // distinguishes raw-zero from final-zero, which the legacy per-entry
+    // resultCount cannot. Legacy-only histories keep the derivation below.
+    const lastSummary = [
+      ...auditEntries,
+    ]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.action === "recall" &&
+          isRecallDeliverySummary(entry.metadata.recallDeliverySummary),
+      )?.metadata.recallDeliverySummary;
+    if (isRecallDeliverySummary(lastSummary)) {
+      if (
+        lastSummary.outcome === "no-backend" ||
+        lastSummary.outcome === "all-failed"
+      ) {
+        backendState = "backend-not-run";
+      } else if ((lastSummary.rawHitCount ?? 0) > 0) {
+        backendState = "backend-queried-with-hits";
+      } else {
+        backendState = "backend-queried-no-hits";
+      }
+    } else if (lastRecall.metadata.status === "no-backend") {
+      backendState = "backend-not-run";
+    } else if (
+      lastRecall.metadata.status === "no-hits" ||
+      (lastRecall.metadata.resultCount ?? 0) === 0
+    ) {
+      backendState = "backend-queried-no-hits";
+    } else {
+      backendState = "backend-queried-with-hits";
+    }
   }
   const pendingCandidates = createCandidateStore({
     adapter: createMnemosyneAdapter(run),
@@ -2570,6 +2620,8 @@ async function statusForContext(
       auditActions: auditEntries.map((entry) => entry.action),
       auditEntries: auditEntries.map((entry) => ({
         action: entry.action,
+        operationId: entry.metadata.operationId,
+        recallDeliverySummary: entry.metadata.recallDeliverySummary,
         resultCount: entry.metadata.resultCount,
       })),
       auditStatuses: auditEntries.map((entry) => entry.metadata.status),
@@ -2776,7 +2828,9 @@ const AUTO_INJECT_QUERY_EN =
  */
 export function mergeSearchOutcomes(outcomes: SearchOutcome[]): SearchOutcome {
   const succeeded = outcomes.filter((outcome) => outcome.backendName !== null);
-  if (succeeded.length === 0) return outcomes[0] as SearchOutcome;
+  if (succeeded.length === 0)
+    return (outcomes.find((outcome) => outcome.executionStatus === "all-failed") ??
+      outcomes[0]) as SearchOutcome;
   const warning = succeeded
     .map((outcome) => outcome.warning)
     .filter((value): value is string => Boolean(value))
@@ -2793,6 +2847,9 @@ export function mergeSearchOutcomes(outcomes: SearchOutcome[]): SearchOutcome {
   return {
     attempts: succeeded.flatMap((outcome) => outcome.attempts),
     backendName: first.backendName,
+    executionStatus: outcomes.some((outcome) => outcome.executionStatus !== "succeeded")
+      ? "partial-failure"
+      : "succeeded",
     results: [
       ...best.values(),
     ].sort((left, right) => right.score - left.score),
@@ -2910,6 +2967,7 @@ async function recallForContext(
     // Search and projection delivery are independent (delivery inputs are
     // config/query/bank/session only); run them concurrently so first-turn
     // latency is the max, not the sum. Delivery never rejects (internal catch).
+    const mentalStartedAt = Date.now();
     const mentalPromise = mentalModelDeliveryFor({
       config: runtime.config,
       dependencies,
@@ -2918,6 +2976,11 @@ async function recallForContext(
       query,
       sessionId: l0?.sessionId() ?? "",
     });
+    let mentalDoneAt: number | undefined;
+    void mentalPromise.then(() => {
+      mentalDoneAt = Date.now();
+    });
+    const searchStartedAt = Date.now();
     const outcomes = await Promise.all(
       queries.map((single) =>
         runtime.search
@@ -2930,13 +2993,61 @@ async function recallForContext(
           .catch(() => null),
       ),
     );
+    const searchDoneAt = Date.now();
     markStage("search");
     const usable = outcomes.filter(
       (outcome): outcome is SearchOutcome => outcome !== null,
     );
-    if (usable.length === 0) {
+    if (!usable.some((outcome) => outcome.backendName !== null)) {
       surface.fail();
-      await mentalPromise;
+      const failedMental = await mentalPromise;
+      // No usable result: still leave one operation's delivery evidence
+      // (task 2.1). Recording is best-effort — it must never change the
+      // already-decided failure outcome.
+      try {
+        const failedSummary = buildRecallDeliverySummary({
+          durationMs: Date.now() - recallStartedAt,
+          finalCount: 0,
+          mentalMs:
+            failedMental && mentalDoneAt !== undefined
+              ? mentalDoneAt - mentalStartedAt
+              : undefined,
+          outcomes: outcomes.map(
+            (single) =>
+              single && {
+                backendName: single.backendName,
+                executionStatus: single.executionStatus,
+                resultCount: single.results.length,
+              },
+          ),
+          projectionBudgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+          // The safe failure return suppresses prepared blocks; report actual delivery.
+          projections: failedMental
+            ? failedMental.scopes.map((scope) =>
+                scope.status === "injected"
+                  ? {
+                      budgetChars: scope.budgetChars,
+                      reason: "retrieval-failed",
+                      requiredChars: scope.chars,
+                      scope: scope.scope,
+                      status: "omitted" as const,
+                    }
+                  : scope,
+              )
+            : null,
+          searchMs: searchDoneAt - searchStartedAt,
+        });
+        runtime.audit.record("recall", {
+          backend: "none",
+          durationMs: Math.max(0, Date.now() - recallStartedAt),
+          operationId,
+          recallDeliverySummary: failedSummary,
+          resultCount: 0,
+          status: failedSummary.outcome,
+        });
+      } catch {
+        // Measurement only; never affect recall.
+      }
       return notRecalled;
     }
     const outcome = mergeSearchOutcomes(usable);
@@ -2946,6 +3057,7 @@ async function recallForContext(
     // its covered source ids suppress rows the projection already represents.
     const mentalModel = await mentalPromise;
     markStage("mentalDelivery");
+    const rankStartedAt = Date.now();
     const coarse = rankRecallResults(response.results, query, {
       charBudget: AUTO_INJECT_CHAR_BUDGET,
       excludeSourceIds: mentalModel?.coveredSourceIds ?? [],
@@ -2960,6 +3072,7 @@ async function recallForContext(
       : [];
     const safety = filterRecallEntries(rankedItems);
     markStage("rankFilter");
+    const rankDoneAt = Date.now();
     const injected = safety.items;
     const omittedCount = Math.min(
       999,
@@ -2989,6 +3102,50 @@ async function recallForContext(
         // Measurement only; never affect recall.
       }
     }
+    // One optional delivery summary per operation (tasks 2.1-2.2), attached
+    // to the last written recall entry below. Counts only; building it must
+    // never change delivery, so any failure degrades to no summary.
+    let deliverySummary: RecallDeliverySummary | undefined;
+    try {
+      const coveredIds = mentalModel
+        ? new Set(mentalModel.coveredSourceIds)
+        : undefined;
+      deliverySummary = buildRecallDeliverySummary({
+        afterRankingCount: rankedItems.length,
+        blockedCount: safety.counts.blocked,
+        coveredExcludedCount: coveredIds
+          ? response.results.filter(
+              (item) => typeof item.id === "string" && coveredIds.has(item.id),
+            ).length
+          : undefined,
+        durationMs: Date.now() - recallStartedAt,
+        finalCount: injected.length,
+        mentalMs:
+          mentalModel && mentalDoneAt !== undefined
+            ? mentalDoneAt - mentalStartedAt
+            : undefined,
+        mergedCount: response.results.length,
+        outcomes: outcomes.map((single) =>
+          single === null
+            ? null
+            : {
+                backendName: single.backendName,
+                executionStatus: single.executionStatus,
+                resultCount: single.results.length,
+              },
+        ),
+        projectionBudgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        projections: mentalModel ? mentalModel.scopes : null,
+        rankMs: rankDoneAt - rankStartedAt,
+        searchMs: searchDoneAt - searchStartedAt,
+      });
+    } catch {
+      deliverySummary = undefined;
+    }
+    const lastWrittenIndex = outcomes.reduce(
+      (last, single, index) => (single !== null ? index : last),
+      -1,
+    );
     for (let index = 0; index < queries.length; index += 1) {
       const single = outcomes[index];
       if (!single) continue;
@@ -2998,7 +3155,12 @@ async function recallForContext(
         operationId,
         reason: queries[index] as string,
         resultCount: safety.items.length,
-        status: single.backendName === null ? "no-backend" : "recalled",
+        status: single.backendName === null ? single.executionStatus : "recalled",
+        ...(index === lastWrittenIndex && deliverySummary
+          ? {
+              recallDeliverySummary: deliverySummary,
+            }
+          : {}),
         ...(index === queries.length - 1 &&
         (injected.length > 0 || safety.counts.blocked > 0 || omittedCount > 0)
           ? {
@@ -3080,6 +3242,7 @@ async function recallForContext(
         ownerKeys: mentalModel.injected.map((item) => item.ownerKey),
         policyVersion: MEMORY_SAFETY_POLICY_VERSION,
         reasons: mentalModel.reasons,
+        operationId,
       });
       runtime.audit.record("mental-model", {
         ...record,
@@ -3089,8 +3252,26 @@ async function recallForContext(
       });
     }
     // plan-note-03 visibility: one status line shared by the TUI widget and the
+    // injected context, built from the blocks actually rendered above
+    // (task 3.1) — ordinary count, delivered projections, profile presence.
     const action = policy === "active" ? "inject" : "recall";
-    surface.complete(action, injected.length);
+    const delivered = {
+      profile: profileInjection !== null,
+      projections: mentalModel?.injected.length ?? 0,
+      retrievalIncomplete: outcomes.some(
+        (single) => !single || single.backendName === null,
+      ),
+    };
+    if (
+      delivered.retrievalIncomplete &&
+      injected.length === 0 &&
+      delivered.projections === 0 &&
+      !delivered.profile
+    ) {
+      surface.fail();
+      return notRecalled;
+    }
+    surface.complete(action, injected.length, delivered);
     return {
       // Profile block rides with the recall block; either may be absent.
       context:
@@ -3101,7 +3282,7 @@ async function recallForContext(
         ]
           .filter(Boolean)
           .join("\n\n") || null,
-      statusLine: successText(action, injected.length),
+      statusLine: successText(action, injected.length, delivered),
     };
   } catch {
     surface.fail();

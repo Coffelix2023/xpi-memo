@@ -101,6 +101,9 @@ export interface MentalModelInjectedRecord {
   injectedCount: number;
   lifecycleStage: "automatic-recall";
   omittedCount: number;
+  /** Correlates the delivery decision with its automatic-recall operation
+   * (diagnose change, task 2.3). Absent on pre-change records. */
+  operationId?: string;
   ownerKeys: string[];
   policyVersion: string;
   reasons: string[];
@@ -120,6 +123,7 @@ export function mentalModelInjectedRecord(input: {
   ownerKeys: readonly string[];
   policyVersion: string;
   reasons: readonly string[];
+  operationId?: string;
 }): MentalModelInjectedRecord {
   return {
     chars: Math.max(0, input.chars),
@@ -137,6 +141,11 @@ export function mentalModelInjectedRecord(input: {
     reasons: [
       ...input.reasons,
     ],
+    ...(input.operationId
+      ? {
+          operationId: input.operationId,
+        }
+      : {}),
   };
 }
 

@@ -2262,7 +2262,7 @@ describe("xpi-memo bootstrap entrypoint", () => {
         | undefined
     )?.message?.content;
     expect(content).toContain("项目约定:流水线命令用 pnpm 执行。");
-    expect(content).toContain("✦ 已注入 1 条记忆");
+    expect(content).toContain("✦ 普通记忆 1 条 · 偏好摘要");
   });
   // Pi hands out a fresh ctx object per event, so the session-start recall has
   // to be carried in a slot rather than a WeakMap keyed by ctx identity.

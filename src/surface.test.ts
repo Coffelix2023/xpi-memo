@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   createMemorySurface,
+  deliveryStatusText,
   EXTRACTION_STAGES,
   extractionProgressText,
   shimmerText,
+  successText,
 } from "./surface.js";
 
 describe("memory surface", () => {
@@ -36,6 +38,19 @@ describe("memory surface", () => {
     surface.complete("recall", 2);
     expect(setWidget).toHaveBeenLastCalledWith("xpi-memo-surface", [
       "✦ 已检索 2 条记忆",
+    ]);
+    // With delivered blocks the widget writes the same shared text the
+    // injected context carries (task 3.2 consistency check).
+    surface.complete("inject", 0, {
+      profile: false,
+      projections: 1,
+    });
+    expect(setWidget).toHaveBeenLastCalledWith("xpi-memo-surface", [
+      deliveryStatusText({
+        ordinary: 0,
+        profile: false,
+        projections: 1,
+      }),
     ]);
     vi.advanceTimersByTime(1_500);
     expect(setWidget).toHaveBeenLastCalledWith("xpi-memo-surface", undefined);
@@ -133,5 +148,72 @@ describe("memory surface", () => {
     expect(rebuilt.render()[0]).not.toContain("%");
     rebuilt.dispose();
     vi.useRealTimers();
+  });
+
+  it("builds the shared delivery status from actually rendered blocks (task 3.1)", () => {
+    expect(
+      deliveryStatusText({
+        ordinary: 0,
+        profile: false,
+        projections: 0,
+      }),
+    ).toBe("✦ 无相关记忆");
+    expect(
+      deliveryStatusText({
+        ordinary: 0,
+        profile: false,
+        projections: 1,
+      }),
+    ).toBe("✦ 普通记忆 0 条 · 画像 1 条");
+    expect(
+      deliveryStatusText({
+        ordinary: 0,
+        profile: true,
+        projections: 0,
+      }),
+    ).toBe("✦ 普通记忆 0 条 · 偏好摘要");
+    expect(
+      deliveryStatusText({
+        ordinary: 2,
+        profile: false,
+        projections: 0,
+      }),
+    ).toBe("✦ 普通记忆 2 条");
+    expect(
+      deliveryStatusText({
+        ordinary: 1,
+        profile: true,
+        projections: 1,
+      }),
+    ).toBe("✦ 普通记忆 1 条 · 画像 1 条 · 偏好摘要");
+    // Hostile counts sanitize instead of rendering nonsense.
+    expect(
+      deliveryStatusText({
+        ordinary: -1,
+        profile: false,
+        projections: 1.9,
+      }),
+    ).toBe("✦ 普通记忆 0 条 · 画像 1 条");
+  });
+
+  it("keeps legacy action texts when no delivery blocks are supplied", () => {
+    expect(successText("recall", 2)).toBe("✦ 已检索 2 条记忆");
+    expect(successText("inject", 0)).toBe("✦ 无相关记忆");
+    expect(successText("compact")).toBe("✦ 已保留记忆上下文");
+    expect(successText("store")).toBe("✦ 已保存记忆");
+    // With delivered blocks, recall/inject share the rendered-block summary
+    // even at zero ordinary memories; other actions stay legacy.
+    expect(
+      successText("inject", 0, {
+        profile: false,
+        projections: 1,
+      }),
+    ).toBe("✦ 普通记忆 0 条 · 画像 1 条");
+    expect(
+      successText("compact", 0, {
+        profile: true,
+        projections: 1,
+      }),
+    ).toBe("✦ 已保留记忆上下文");
   });
 });

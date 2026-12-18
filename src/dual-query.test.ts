@@ -14,6 +14,7 @@ function outcome(
   return {
     attempts: [],
     backendName,
+    executionStatus: backendName === null ? "all-failed" : "succeeded",
     results: results.map((result) => ({
       content: result.content,
       id: result.id,

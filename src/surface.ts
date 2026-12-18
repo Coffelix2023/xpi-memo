@@ -84,7 +84,55 @@ function createWidget(
 /** Shared injection/recall status line: same text for TUI widget and injected block. */
 export const NO_RELEVANT_MEMORY = "无相关记忆";
 
-export const successText = (action: SurfaceAction, count?: number): string => {
+/** Blocks actually rendered for one automatic recall (task 3.1). */
+export interface RenderedDelivery {
+  /** Ordinary memories delivered after ranking and safety filtering. */
+  ordinary: number;
+  /** Preference-profile (偏好摘要) block rendered. */
+  profile: boolean;
+  /** Derived mental-model projections delivered. */
+  projections: number;
+  /** A planned query did not complete; available blocks may still be delivered. */
+  retrievalIncomplete?: boolean;
+}
+
+/**
+ * Shared final-delivery status (diagnose change, task 3.1): one short text
+ * built from the blocks that were actually rendered, used verbatim by the
+ * TUI widget and the injected context status line. Only a successful
+ * delivery with every block empty may claim 无相关记忆; the preference
+ * summary is listed by existence only and never double-counted as memories.
+ */
+export function deliveryStatusText(delivered: RenderedDelivery): string {
+  const ordinary = Math.max(0, Math.trunc(delivered.ordinary) || 0);
+  const projections = Math.max(0, Math.trunc(delivered.projections) || 0);
+  const parts: string[] = [];
+  if (ordinary > 0 || projections > 0 || delivered.profile) {
+    parts.push(`普通记忆 ${ordinary} 条`);
+  }
+  if (projections > 0) parts.push(`画像 ${projections} 条`);
+  if (delivered.profile) parts.push("偏好摘要");
+  if (delivered.retrievalIncomplete) parts.push("检索不完整");
+  return parts.length === 0 ? `✦ ${NO_RELEVANT_MEMORY}` : `✦ ${parts.join(" · ")}`;
+}
+
+export const successText = (
+  action: SurfaceAction,
+  count?: number,
+  delivered?: Omit<RenderedDelivery, "ordinary">,
+): string => {
+  // Automatic recall passes the rendered blocks: the shared summary above
+  // replaces the count-only line (including its misleading zero case).
+  // Callers without delivery blocks (manual recall, store, compact) keep
+  // their legacy texts unchanged.
+  if (delivered && (action === "recall" || action === "inject")) {
+    return deliveryStatusText({
+      ordinary: count ?? 0,
+      profile: delivered.profile,
+      projections: delivered.projections,
+      retrievalIncomplete: delivered.retrievalIncomplete,
+    });
+  }
   if (action !== "compact" && action !== "store" && (count ?? 0) === 0)
     return `✦ ${NO_RELEVANT_MEMORY}`;
   if (action === "recall") return `✦ 已检索 ${count ?? 0} 条记忆`;
@@ -165,10 +213,14 @@ export function createMemorySurface(ctx: ExtensionContext) {
     progressText = text;
   }
 
-  function complete(action: SurfaceAction, count?: number): void {
+  function complete(
+    action: SurfaceAction,
+    count?: number,
+    delivered?: Omit<RenderedDelivery, "ordinary">,
+  ): void {
     onHost(() => {
       ctx.ui.setWidget(WIDGET_KEY, [
-        successText(action, count),
+        successText(action, count, delivered),
       ]);
       clearTimer = setTimeout(clear, SUCCESS_MS);
     });

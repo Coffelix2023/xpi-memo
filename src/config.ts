@@ -92,10 +92,7 @@ export type AdmissionSourceScope = "all" | "current-project";
 export type SearchBackendSetting = "auto" | "mnemosyne" | "ripgrep" | "qmd";
 /** Sleep execution mode (task 5.1): explicit user choice, fail-closed on invalid input. */
 export type SleepModeSetting =
-  | "dedicated"
-  | "session-model"
-  | "mechanical"
-  | "disabled";
+  "dedicated" | "session-model" | "mechanical" | "disabled";
 
 export interface XpiMemoConfig {
   /** Auto-store a verified `project_gene`; `XPI_MEMO_AUTO_ADMIT` overrides it. */

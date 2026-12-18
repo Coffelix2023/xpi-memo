@@ -1,5 +1,9 @@
 import type { AuditAction, AuditEntry } from "./audit.js";
 import { isMemoryKind, type MemoryKind } from "./kinds.js";
+import {
+  deliverySummariesByOperation,
+  isRecallDeliverySummary,
+} from "./recall-delivery-summary.js";
 
 const MAX_METADATA_ENTRIES = 5;
 const MAX_METADATA_TEXT = 80;
@@ -156,6 +160,7 @@ export function buildObservabilitySnapshot(
     },
   };
   const taxonomyCounts: Partial<Record<MemoryKind, number>> = {};
+  const summaries = deliverySummariesByOperation(entries);
 
   for (const entry of entries) {
     if (isCaptureAction(entry.action)) counts.capture += 1;
@@ -176,13 +181,30 @@ export function buildObservabilitySnapshot(
     }
     if (entry.action === "recall") {
       counts.recall += 1;
-      activation.recall += 1;
-      const hits = entry.metadata.resultCount;
-      if (typeof hits === "number" && Number.isFinite(hits) && hits > 0)
-        activation.recalledHits += Math.trunc(hits);
-      if (entry.metadata.status === "no-backend") counts.backendNotRun += 1;
-      else if (entry.metadata.status === "no-hits" || hits === 0)
-        counts.backendNoHits += 1;
+      const operationId = entry.metadata.operationId;
+      const summary =
+        typeof operationId === "string" ? summaries.get(operationId) : undefined;
+      if (summary) {
+        // Per-operation counting (diagnose change, tasks 2.1/2.4): only the
+        // summary carrier counts, once. Raw-zero (backend ran, no
+        // candidates) is distinct from final-zero delivery (candidates
+        // existed but every stage dropped them) — only the former is a
+        // backend no-hit. Legacy entries keep per-entry counting below.
+        if (isRecallDeliverySummary(entry.metadata.recallDeliverySummary)) {
+          activation.recall += 1;
+          activation.recalledHits += summary.finalCount;
+          if (summary.outcome === "empty") counts.backendNoHits += 1;
+          else if (summary.outcome === "no-backend") counts.backendNotRun += 1;
+        }
+      } else {
+        activation.recall += 1;
+        const hits = entry.metadata.resultCount;
+        if (typeof hits === "number" && Number.isFinite(hits) && hits > 0)
+          activation.recalledHits += Math.trunc(hits);
+        if (entry.metadata.status === "no-backend") counts.backendNotRun += 1;
+        else if (entry.metadata.status === "no-hits" || hits === 0)
+          counts.backendNoHits += 1;
+      }
     }
     if (entry.action === "rejection") {
       counts.rejection += 1;

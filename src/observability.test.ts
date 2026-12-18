@@ -309,4 +309,101 @@ describe("provenance-safe observability snapshot", () => {
       storage: 0,
     });
   });
+
+  it("counts summarized operations once and splits raw-zero from final-zero (task 2.4)", () => {
+    const summary = (overrides: Record<string, unknown>) => ({
+      durationMs: 5,
+      failedQueryCount: 0,
+      finalCount: 0,
+      queryCount: 2,
+      succeededQueryCount: 2,
+      version: 1,
+      ...overrides,
+    });
+    const snapshot = buildObservabilitySnapshot([
+      // Operation A: raw hits existed, every stage dropped them — final-zero,
+      // NOT a backend no-hit; counted once despite two sub-query entries.
+      entry("recall", {
+        operationId: "op-a",
+        resultCount: 0,
+        status: "recalled",
+      }),
+      entry("recall", {
+        operationId: "op-a",
+        recallDeliverySummary: summary({
+          afterCoveredCount: 0,
+          finalCount: 0,
+          mergedCount: 3,
+          outcome: "succeeded",
+          rawHitCount: 3,
+        }) as never,
+        resultCount: 0,
+        status: "recalled",
+      }),
+      // Operation B: backend ran, raw zero — exactly one backend no-hit.
+      entry("recall", {
+        operationId: "op-b",
+        recallDeliverySummary: summary({
+          finalCount: 0,
+          mergedCount: 0,
+          outcome: "empty",
+          rawHitCount: 0,
+        }) as never,
+        resultCount: 0,
+        status: "recalled",
+      }),
+      // Operation C: no backend — exactly one backend-not-run.
+      entry("recall", {
+        operationId: "op-c",
+        recallDeliverySummary: summary({
+          failedQueryCount: 2,
+          finalCount: 0,
+          outcome: "no-backend",
+          succeededQueryCount: 0,
+        }) as never,
+        resultCount: 0,
+        status: "no-backend",
+      }),
+      // Operation D: delivered one — recalledHits counts it once, not per entry.
+      entry("recall", {
+        operationId: "op-d",
+        resultCount: 1,
+        status: "recalled",
+      }),
+      entry("recall", {
+        operationId: "op-d",
+        recallDeliverySummary: summary({
+          finalCount: 1,
+          mergedCount: 1,
+          outcome: "succeeded",
+          rawHitCount: 2,
+        }) as never,
+        resultCount: 1,
+        status: "recalled",
+      }),
+      // Legacy operation (no summary): per-entry counting unchanged.
+      entry("recall", {
+        resultCount: 2,
+        status: "recalled",
+      }),
+      entry("recall", {
+        resultCount: 0,
+        status: "no-hits",
+      }),
+      // Malformed summary: rejected wholesale, legacy counting applies.
+      entry("recall", {
+        operationId: "op-e",
+        recallDeliverySummary: {
+          outcome: "empty",
+        } as never,
+        resultCount: 0,
+        status: "recalled",
+      }),
+    ]);
+    expect(snapshot.counts.recall).toBe(9);
+    expect(snapshot.activation.recall).toBe(7);
+    expect(snapshot.counts.backendNoHits).toBe(3);
+    expect(snapshot.counts.backendNotRun).toBe(1);
+    expect(snapshot.activation.recalledHits).toBe(3);
+  });
 });

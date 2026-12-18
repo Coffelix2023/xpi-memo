@@ -152,6 +152,73 @@ describe("recallZeroStreak (plan-note-03 RECALL_ZERO_STREAK)", () => {
     });
   });
 
+  it("collapses summarized sub-query entries into one operation step (task 2.4)", () => {
+    const summary = (outcome: string, finalCount: number, rawHitCount: number) => ({
+      version: 1,
+      outcome,
+      failedQueryCount: 0,
+      queryCount: 2,
+      succeededQueryCount: 2,
+      rawHitCount,
+      mergedCount: rawHitCount,
+      finalCount,
+      durationMs: 5,
+    });
+    // Two summarized zero-final operations (one raw-zero, one dropped to
+    // zero) count as 2 steps, not 4 sub-queries; a delivered operation
+    // resets; a legacy operation without a summary still collapses by id.
+    expect(
+      recallZeroStreak([
+        {
+          action: "recall",
+          operationId: "op-1",
+          resultCount: 0,
+        },
+        {
+          action: "recall",
+          operationId: "op-1",
+          recallDeliverySummary: summary("empty", 0, 0),
+          resultCount: 0,
+        },
+        {
+          action: "recall",
+          operationId: "op-2",
+          resultCount: 0,
+        },
+        {
+          action: "recall",
+          operationId: "op-2",
+          recallDeliverySummary: summary("succeeded", 0, 3),
+          resultCount: 0,
+        },
+        {
+          action: "recall",
+          operationId: "op-3",
+          resultCount: 1,
+        },
+        {
+          action: "recall",
+          operationId: "op-3",
+          recallDeliverySummary: summary("succeeded", 1, 1),
+          resultCount: 1,
+        },
+        {
+          action: "recall",
+          operationId: "op-4",
+          resultCount: 0,
+        },
+        {
+          action: "recall",
+          operationId: "op-4",
+          resultCount: 0,
+        },
+      ]),
+    ).toEqual({
+      alert: false,
+      count: 1,
+    });
+  });
+
   it("alerts at the threshold of 10 consecutive zero-hit recalls", () => {
     const zeros = Array.from(
       {

@@ -14,6 +14,7 @@
  */
 
 import { isPromptInjection } from "../memory-safety.js";
+import type { ScopeProjectionOutcome } from "../recall-delivery-summary.js";
 import { detectQueryIntent } from "../recall-ranking.js";
 import type { MentalModelEvaluation } from "./evaluate.js";
 import type { MentalModelScope } from "./types.js";
@@ -61,6 +62,12 @@ export interface MentalModelDelivery {
   notable: boolean;
   omitted: number;
   reasons: MentalModelDeliveryReason[];
+  /**
+   * Per-scope attribution of this decision (diagnose change, task 2.3):
+   * exactly one entry per scope. A scope with no evaluation in a context
+   * that recognizes no project reads "unavailable" — never absent-by-guess.
+   */
+  scopes: ScopeProjectionOutcome[];
 }
 
 export interface MentalModelDeliveryOptions {
@@ -70,6 +77,55 @@ export interface MentalModelDeliveryOptions {
   query: string;
 }
 
+function unavailableScopes(): ScopeProjectionOutcome[] {
+  return (
+    [
+      "global",
+      "project",
+    ] as const
+  ).map((scope) => ({
+    scope,
+    budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+    status: "unavailable" as const,
+  }));
+}
+
+/**
+ * Fold per-evaluation outcomes into one entry per scope. An injected
+ * evaluation wins over skips for the same scope (chars sum); a scope with
+ * no evaluation at all reads "unavailable" rather than being guessed absent.
+ */
+function aggregateScopes(outcomes: ScopeProjectionOutcome[]): ScopeProjectionOutcome[] {
+  const byScope = new Map<string, ScopeProjectionOutcome>(
+    unavailableScopes().map((entry) => [
+      entry.scope,
+      entry,
+    ]),
+  );
+  for (const outcome of outcomes) {
+    const existing = byScope.get(outcome.scope);
+    if (!existing || existing.status === "unavailable") {
+      byScope.set(outcome.scope, {
+        ...outcome,
+      });
+    } else if (outcome.status === "injected") {
+      byScope.set(outcome.scope, {
+        ...outcome,
+        chars: (existing.chars ?? 0) + (outcome.chars ?? 0),
+      });
+    }
+  }
+  const aggregated: ScopeProjectionOutcome[] = [];
+  for (const scope of [
+    "global",
+    "project",
+  ] as const) {
+    const found = byScope.get(scope);
+    if (found) aggregated.push(found);
+  }
+  return aggregated;
+}
+
 const EMPTY: MentalModelDelivery = {
   context: null,
   coveredSourceIds: [],
@@ -77,8 +133,8 @@ const EMPTY: MentalModelDelivery = {
   notable: false,
   omitted: 0,
   reasons: [],
+  scopes: unavailableScopes(),
 };
-
 function stateReason(
   state: MentalModelEvaluation["freshness"]["state"],
 ): MentalModelDeliveryReason | null {
@@ -118,14 +174,34 @@ export function deliverMentalModels(
 
   const selected: SelectedProjection[] = [];
   const reasons: MentalModelDeliveryReason[] = [];
+  const scopeOutcomes: ScopeProjectionOutcome[] = [];
   const coveredSourceIds: string[] = [];
   let omitted = 0;
   let chars = 0;
 
   for (const evaluation of options.evaluations) {
+    const scope = evaluation.owner.scope;
+    const knownChars =
+      evaluation.projection && evaluation.projection.content.trim().length > 0
+        ? evaluation.projection.content.length
+        : undefined;
+    const omit = (reason: MentalModelDeliveryReason): void => {
+      scopeOutcomes.push({
+        scope,
+        status: "omitted",
+        reason,
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        ...(knownChars !== undefined
+          ? {
+              requiredChars: knownChars,
+            }
+          : {}),
+      });
+    };
     const state = stateReason(evaluation.freshness.state);
     if (state) {
       reasons.push(state);
+      omit(state);
       omitted += 1;
       continue;
     }
@@ -137,21 +213,25 @@ export function deliverMentalModels(
       (options.projectBank === null || evaluation.owner.key !== options.projectBank)
     ) {
       reasons.push("identity-mismatch");
+      omit("identity-mismatch");
       omitted += 1;
       continue;
     }
     if (!projection || projection.content.trim().length === 0) {
       reasons.push("absent");
+      omit("absent");
       omitted += 1;
       continue;
     }
     if (!queryIsRelevant(evaluation, options.query)) {
       reasons.push("irrelevant-query");
+      omit("irrelevant-query");
       omitted += 1;
       continue;
     }
     if (isPromptInjection(projection.content)) {
       reasons.push("unsafe-content");
+      omit("unsafe-content");
       omitted += 1;
       continue;
     }
@@ -160,10 +240,17 @@ export function deliverMentalModels(
       chars + projection.content.length > MENTAL_MODEL_DELIVERY_BUDGETS.maxChars
     ) {
       reasons.push("over-budget");
+      omit("over-budget");
       omitted += 1;
       continue;
     }
     chars += projection.content.length;
+    scopeOutcomes.push({
+      scope,
+      budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+      chars: projection.content.length,
+      status: "injected",
+    });
     selected.push({
       content: projection.content.replace(/[\r\n]+/g, " "),
       item: {
@@ -191,6 +278,7 @@ export function deliverMentalModels(
       notable,
       omitted,
       reasons,
+      scopes: aggregateScopes(scopeOutcomes),
     };
 
   const lines = selected.map(
@@ -204,5 +292,6 @@ export function deliverMentalModels(
     notable: true,
     omitted,
     reasons,
+    scopes: aggregateScopes(scopeOutcomes),
   };
 }

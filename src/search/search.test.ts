@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
+import { mergeSearchOutcomes } from "../index.js";
+import { buildRecallDeliverySummary } from "../recall-delivery-summary.js";
 import type { SearchBackend, SearchQuery } from "./backend.js";
 import { refreshCommandCache } from "./backend.js";
 import { MnemosyneBackend } from "./mnemosyne-backend.js";
@@ -91,6 +93,62 @@ describe("Task 11.1-11.2 — backend interface and types", () => {
 });
 
 describe("Task 11.3 — fallback chain", () => {
+  it("keeps real-selector failure and unavailability distinct in either query order", async () => {
+    const unavailable = stubBackend("mnemosyne", {
+      available: false,
+    });
+    const failing = stubBackend("mnemosyne", {
+      throwOnSearch: true,
+    });
+    const probeError = {
+      ...unavailable,
+      isAvailable: async () => {
+        throw new Error("opaque");
+      },
+    };
+    const run = (backend: SearchBackend) =>
+      createSearchRunner(
+        {
+          all: () => [
+            backend,
+          ],
+          get: () => undefined,
+        },
+        new BackendMetrics(),
+      )(query());
+    const noBackend = await run(unavailable);
+    const failed = await run(failing);
+    expect(noBackend.executionStatus).toBe("no-backend");
+    expect(failed.executionStatus).toBe("all-failed");
+    expect((await run(probeError)).executionStatus).toBe("all-failed");
+    for (const outcomes of [
+      [
+        noBackend,
+        failed,
+      ],
+      [
+        failed,
+        noBackend,
+      ],
+    ]) {
+      expect(mergeSearchOutcomes(outcomes).executionStatus).toBe("all-failed");
+      expect(
+        buildRecallDeliverySummary({
+          durationMs: 1,
+          finalCount: 0,
+          outcomes: outcomes.map((outcome) => ({
+            ...outcome,
+            resultCount: outcome.results.length,
+          })),
+          projectionBudgetChars: 900,
+        }),
+      ).toMatchObject({
+        failedQueryCount: 2,
+        outcome: "all-failed",
+        succeededQueryCount: 0,
+      });
+    }
+  });
   it("respects configured → chain order", async () => {
     const registry = {
       all: () => [

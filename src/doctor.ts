@@ -6,6 +6,7 @@
 import type { FeedbackSummary } from "./feedback.js";
 import type { MentalModelStateCounts } from "./mental-model/evaluate.js";
 import type { MentalModelRefreshOutcome } from "./mental-model/types.js";
+import { isRecallDeliverySummary } from "./recall-delivery-summary.js";
 
 export const RECALL_ZERO_STREAK_THRESHOLD = 10;
 
@@ -13,17 +14,46 @@ export interface RecallZeroStreak {
   alert: boolean;
   count: number;
 }
-
 export function recallZeroStreak(
   entries: ReadonlyArray<{
     action: string;
     resultCount?: number;
+    operationId?: string;
+    recallDeliverySummary?: unknown;
   }>,
 ): RecallZeroStreak {
+  // Per-operation collapse (diagnose change, task 2.4): entries sharing an
+  // operationId are one delivered-or-not decision, not one per sub-query.
+  // A valid summary's finalCount wins; legacy operations keep their repeated
+  // final resultCount. Entries without an operation id keep legacy
+  // per-entry semantics (including the established undefined-counts-as-zero
+  // behavior pinned by existing tests).
+  const operationFinal = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.action !== "recall" || !entry.operationId) continue;
+    if (isRecallDeliverySummary(entry.recallDeliverySummary)) {
+      operationFinal.set(entry.operationId, entry.recallDeliverySummary.finalCount);
+    } else if (
+      !operationFinal.has(entry.operationId) &&
+      typeof entry.resultCount === "number" &&
+      Number.isFinite(entry.resultCount)
+    ) {
+      operationFinal.set(entry.operationId, entry.resultCount);
+    }
+  }
   let count = 0;
+  const seen = new Set<string>();
   for (const entry of entries) {
     if (entry.action !== "recall") continue;
-    if ((entry.resultCount ?? 0) > 0) count = 0;
+    let final: number;
+    if (entry.operationId) {
+      if (seen.has(entry.operationId)) continue;
+      seen.add(entry.operationId);
+      final = operationFinal.get(entry.operationId) ?? 0;
+    } else {
+      final = entry.resultCount ?? 0;
+    }
+    if (final > 0) count = 0;
     else count += 1;
   }
   return {
@@ -44,10 +74,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 export type EmptyMemoryState =
-  | "NEVER_CALLED"
-  | "PENDING"
-  | "RECALL_EMPTY"
-  | "WRITE_FAILED";
+  "NEVER_CALLED" | "PENDING" | "RECALL_EMPTY" | "WRITE_FAILED";
 
 export interface EmptyMemoryEvidenceInput {
   /** Bank rows visible to the active search backend. */
@@ -93,6 +120,8 @@ export interface MemoryDoctorInput {
   auditEntries?: ReadonlyArray<{
     action: string;
     resultCount?: number;
+    operationId?: string;
+    recallDeliverySummary?: unknown;
   }>;
   /** Audit statuses paired 1:1 with auditActions (same index). */
   auditStatuses: Array<string | undefined>;
@@ -230,6 +259,8 @@ export function buildMemoryDoctorReport(
   const streak = recallZeroStreak(
     (input.auditEntries ?? []).map((entry) => ({
       action: entry.action,
+      operationId: entry.operationId,
+      recallDeliverySummary: entry.recallDeliverySummary,
       resultCount: entry.resultCount,
     })),
   );

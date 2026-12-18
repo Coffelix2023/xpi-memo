@@ -1,0 +1,911 @@
+{
+  "baseline": "f08ae82",
+  "embeddingMode": "disabled-in-every-cli-child",
+  "pairedContentMatches": true,
+  "protocol": "30 pairs, AB/BA alternating, 2 warm-up pairs excluded, restored snapshot per call, fresh backend processes, warm OS cache",
+  "sampleCountPerVersion": 30,
+  "stageSemantics": "search is search window; mentalDelivery is residual projection wait after search, not full projection duration; parallel stages are not summed as independent durations",
+  "timingBoundary": "before_agent_start callback wall clock; excludes module import, fixture copy and model inference",
+  "samples": [
+    {
+      "finalCount": 0,
+      "pair": 0,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 373.63,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 372
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 0,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 374.74,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 33,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 340
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 1,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 356.93,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 2,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 353
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 1,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 367.92,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 10,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 357
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 2,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 353.86,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 15,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 337
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 2,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 373.85,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 9,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 364
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 3,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 352.96,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 352
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 3,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 366.32,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 365
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 4,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 376.55,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 3,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 373
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 4,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 370.59,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 13,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 356
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 5,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 420.43,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 1,
+        "search": 418
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 5,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 348.5,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 347
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 6,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 344.72,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 7,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 336
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 6,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 343.81,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 343
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 7,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 382.2,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 26,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 355
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 7,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 346.84,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 346
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 8,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 383.82,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 27,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 356
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 8,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 359.1,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 17,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 341
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 9,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 359.31,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 358
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 9,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 349.68,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 348
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 10,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 338.57,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 337
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 10,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 361.04,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 360
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 11,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 351.2,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 350
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 11,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 363.4,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 22,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 340
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 12,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 362.61,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 362
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 12,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 372.28,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 371
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 13,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 398.58,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 397
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 13,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 357.15,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 356
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 14,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 372.67,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 372
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 14,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 368.94,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 19,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 349
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 15,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 366.71,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 365
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 15,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 365.94,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 365
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 16,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 407.16,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 406
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 16,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 358.69,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 357
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 17,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 385.72,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 7,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 378
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 17,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 373,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 18,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 353
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 18,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 372.65,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 19,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 352
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 18,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 368.98,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 368
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 19,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 346.72,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 2,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 344
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 19,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 352.42,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 2,
+        "rankFilter": 0,
+        "runtime": 1,
+        "search": 349
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 20,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 355.26,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 4,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 350
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 20,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 392.84,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 1,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 391
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 21,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 360.32,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 359
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 21,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 362.69,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 3,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 358
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 22,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 362.27,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 1,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 360
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 22,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 362.81,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 362
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 23,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 352.5,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 351
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 23,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 337.99,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 337
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 24,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 350.47,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 349
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 24,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 353.03,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 1,
+        "search": 351
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 25,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 361.99,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 361
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 25,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 372.82,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 1,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 371
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 26,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 364.33,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 19,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 344
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 26,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 359.74,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 358
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 27,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 416.58,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 415
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 27,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 465.61,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 464
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 28,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 459.03,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 0,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 457
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 28,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 348.44,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 7,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 340
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 29,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 353.53,
+      "version": "after",
+      "stages": {
+        "mentalDelivery": 5,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 347
+      }
+    },
+    {
+      "finalCount": 0,
+      "pair": 29,
+      "projectionChars": 257,
+      "rawHits": 0,
+      "recallCalls": 4,
+      "totalMs": 368.85,
+      "version": "before",
+      "stages": {
+        "mentalDelivery": 32,
+        "rankFilter": 0,
+        "runtime": 0,
+        "search": 335
+      }
+    }
+  ]
+}

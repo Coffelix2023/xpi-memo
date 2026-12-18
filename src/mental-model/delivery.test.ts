@@ -231,4 +231,133 @@ describe("mental-model delivery", () => {
     );
     expect(delivery.omitted).toBeGreaterThan(0);
   });
+
+  it("attributes outcomes by scope when both projections fit exactly", () => {
+    const half = MENTAL_MODEL_DELIVERY_BUDGETS.maxChars / 2;
+    const delivery = deliverMentalModels({
+      projectBank: PROJECT_BANK,
+      query: "restore project context decisions constraints preferences workflow",
+      evaluations: [
+        evaluation(ACTIVE_PROJECT_OPERATING_MODEL_ID, "fresh", {
+          content: "p".repeat(half),
+        }),
+        evaluation(USER_WORKING_STYLE_ID, "fresh", {
+          content: "g".repeat(half),
+        }),
+      ],
+    });
+    expect(delivery.injected).toHaveLength(2);
+    expect(delivery.scopes).toEqual([
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        chars: half,
+        scope: "global",
+        status: "injected",
+      },
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        chars: half,
+        scope: "project",
+        status: "injected",
+      },
+    ]);
+  });
+
+  it("names the over-budget scope with its required chars when one char overflows", () => {
+    const half = MENTAL_MODEL_DELIVERY_BUDGETS.maxChars / 2;
+    const delivery = deliverMentalModels({
+      projectBank: PROJECT_BANK,
+      query: "restore project context decisions constraints preferences workflow",
+      evaluations: [
+        evaluation(ACTIVE_PROJECT_OPERATING_MODEL_ID, "fresh", {
+          content: "p".repeat(half),
+        }),
+        evaluation(USER_WORKING_STYLE_ID, "fresh", {
+          content: "g".repeat(half + 1),
+        }),
+      ],
+    });
+    expect(delivery.injected).toHaveLength(1);
+    expect(delivery.scopes).toEqual([
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        reason: "over-budget",
+        requiredChars: half + 1,
+        scope: "global",
+        status: "omitted",
+      },
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        chars: half,
+        scope: "project",
+        status: "injected",
+      },
+    ]);
+  });
+
+  it("reports absent and stale scopes distinctly, and project unavailable without identity", () => {
+    const delivery = deliverMentalModels({
+      projectBank: null,
+      query: "which workflow do they prefer",
+      evaluations: [
+        evaluation(USER_WORKING_STYLE_ID, "stale"),
+        evaluation(ACTIVE_PROJECT_OPERATING_MODEL_ID, "absent"),
+      ],
+    });
+    expect(delivery.scopes).toEqual([
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        reason: "stale",
+        requiredChars: "The project keeps generated state outside the T1 bank.".length,
+        scope: "global",
+        status: "omitted",
+      },
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        reason: "absent",
+        scope: "project",
+        status: "omitted",
+      },
+    ]);
+
+    const noProject = deliverMentalModels({
+      projectBank: null,
+      query: "which workflow do they prefer",
+      evaluations: [
+        evaluation(USER_WORKING_STYLE_ID, "fresh"),
+      ],
+    });
+    expect(noProject.scopes.find((s) => s.scope === "project")).toMatchObject({
+      scope: "project",
+      status: "unavailable",
+    });
+  });
+
+  it("attributes irrelevant-query omissions per scope", () => {
+    const delivery = deliverMentalModels({
+      projectBank: PROJECT_BANK,
+      query: "what is the weather in Lisbon",
+      evaluations: [
+        evaluation(ACTIVE_PROJECT_OPERATING_MODEL_ID, "fresh"),
+        evaluation(USER_WORKING_STYLE_ID, "fresh"),
+      ],
+    });
+    expect(delivery.context).toBeNull();
+    expect(delivery.scopes).toEqual([
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        reason: "irrelevant-query",
+        requiredChars: "The project keeps generated state outside the T1 bank.".length,
+        scope: "global",
+        status: "omitted",
+      },
+      {
+        budgetChars: MENTAL_MODEL_DELIVERY_BUDGETS.maxChars,
+        reason: "irrelevant-query",
+        requiredChars: "The project keeps generated state outside the T1 bank.".length,
+        scope: "project",
+        status: "omitted",
+      },
+    ]);
+  });
 });

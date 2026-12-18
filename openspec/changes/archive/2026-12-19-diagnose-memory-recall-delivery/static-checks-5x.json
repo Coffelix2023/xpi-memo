@@ -1,0 +1,62 @@
+{
+  "added": [],
+  "comparison": "Diagnostic multiset by severity, category, path and message; source positions excluded because edits shift lines.",
+  "pnpmExecLimitation": "pnpm exec biome is routed to missing eslint by the execution environment; package lint remains biome check ., and direct installed Biome runs successfully.",
+  "architectureFormatLinesUnchanged": [
+    49,
+    80
+  ],
+  "baseline": {
+    "changed": 0,
+    "commit": "f08ae82",
+    "diagnosticsNotPrinted": 0,
+    "duration": 88455083,
+    "errors": 97,
+    "infos": 2,
+    "matches": 0,
+    "scannerDuration": 5677917,
+    "skipped": 0,
+    "suggestedFixesSkipped": 0,
+    "unchanged": 504,
+    "warnings": 2
+  },
+  "current": {
+    "changed": 0,
+    "diagnosticsNotPrinted": 0,
+    "duration": 172098958,
+    "errors": 96,
+    "infos": 2,
+    "matches": 0,
+    "scannerDuration": 85858249,
+    "skipped": 0,
+    "suggestedFixesSkipped": 0,
+    "unchanged": 517,
+    "warnings": 2
+  },
+  "removed": [
+    {
+      "advices": [],
+      "category": "format",
+      "message": "Formatter would have printed the following content:",
+      "severity": "error",
+      "location": {
+        "path": "src/doctor.ts",
+        "end": {
+          "column": 0,
+          "line": 0
+        },
+        "start": {
+          "column": 0,
+          "line": 0
+        }
+      }
+    }
+  ],
+  "targetedSourceCheck": {
+    "errors": 0,
+    "files": 19,
+    "infos": 2,
+    "runner": "node node_modules/@biomejs/biome/bin/biome check <changed TypeScript paths> --reporter=json",
+    "warnings": 0
+  }
+}

@@ -26,13 +26,17 @@ export interface SelectResult {
   backend: SearchBackend | null;
 }
 
+export type SearchExecutionStatus =
+  "succeeded" | "partial-failure" | "no-backend" | "all-failed";
 export interface SearchOutcome {
   attempts: BackendAttempt[];
-  /** null when no backend produced results (spec: no backend available) */
+  /** null when no backend completed a search successfully. */
   backendName: string | null;
+  /** Execution health; independent of whether a successful search found candidates. */
+  executionStatus: SearchExecutionStatus;
   /**
-   * Banks/targets the active backend planned to query, empty only when no
-   * backend ran (spec: recall observability).
+   * Banks/targets planned by the successful backend; empty when no backend
+   * completed a search. executionStatus distinguishes unavailable from failed.
    */
   queriedBanks: string[];
   results: SearchResult[];
@@ -124,6 +128,9 @@ export function createSearchRunner(registry: BackendRegistry, metrics: BackendMe
       return {
         attempts,
         backendName: null,
+        executionStatus: attempts.some((attempt) => attempt.error !== undefined)
+          ? "all-failed"
+          : "no-backend",
         queriedBanks: [],
         results: [],
         warning:
@@ -142,6 +149,9 @@ export function createSearchRunner(registry: BackendRegistry, metrics: BackendMe
       return {
         attempts,
         backendName: backend.name,
+        executionStatus: attempts.some((attempt) => attempt.error !== undefined)
+          ? "partial-failure"
+          : "succeeded",
         queriedBanks: backend.plannedBanks?.(query) ?? [],
         results,
       };
@@ -184,6 +194,7 @@ export function createSearchRunner(registry: BackendRegistry, metrics: BackendMe
           return {
             attempts,
             backendName: next.name,
+            executionStatus: "partial-failure",
             queriedBanks: next.plannedBanks?.(query) ?? [],
             results,
             warning: `backend ${backend.name} failed, fell back to ${next.name}`,
@@ -200,6 +211,7 @@ export function createSearchRunner(registry: BackendRegistry, metrics: BackendMe
       return {
         attempts,
         backendName: null,
+        executionStatus: "all-failed",
         queriedBanks: [],
         results: [],
         warning: "all search backends failed — recall returned empty",
