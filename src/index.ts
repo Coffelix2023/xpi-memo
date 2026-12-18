@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -22,22 +22,15 @@ import { buildCandidateDigest, renderCandidateDigest } from "./candidate-digest.
 import { type CandidateStore, createCandidateStore } from "./candidate-lifecycle.ts";
 import { l0Status } from "./cli/l0.js";
 import { loadConfig, mnemosyneEnvironment, saveUserConfig } from "./config.ts";
-import { type CandidateDecision, type ConsoleActions, openConsole } from "./console.ts";
+import type { CandidateDecision, ConsoleActions } from "./console.ts";
 import { classifyProhibitedContent } from "./content-policy.ts";
-import { runT1Delete } from "./deletion-lifecycle.js";
-import { upsertDnaEntry } from "./dna/ingest.ts";
-import { buildDnaInjection } from "./dna/inject.ts";
 import {
   DNA_CONFIDENCE,
   DNA_DOMAINS,
   DNA_ID_PATTERN,
   DNA_SOURCES,
 } from "./dna/schema.ts";
-import {
-  buildMemoryDoctorReport,
-  detectMemoryRootSurfaces,
-  type MemoryDoctorReport,
-} from "./doctor.ts";
+import type { MemoryDoctorReport } from "./doctor.ts";
 import {
   defaultMemoryEventBus,
   type MemoryEvent,
@@ -71,11 +64,6 @@ import {
   revokeLocalProject,
 } from "./local-identity.ts";
 import { createCliBankStateReader } from "./markdown-export/bank-state.js";
-import {
-  exportMarkdown,
-  memoryProjectionStatusFor,
-  validateExport,
-} from "./markdown-export/exporter.js";
 import {
   activateExplicitMemoryIntent,
   type MemoryActivationProvenance,
@@ -114,7 +102,6 @@ import {
   mentalModelRefreshRecord,
   summarizeMentalModelAudit,
 } from "./mental-model/observability.js";
-import { refreshMentalModels } from "./mental-model/refresh.js";
 import {
   createMentalModelRefreshLedger,
   DEFAULT_MENTAL_MODEL_REFRESH_LIMITS,
@@ -310,6 +297,18 @@ interface Runtime {
 const AUTO_EXPORT_DEBOUNCE_MS = 500;
 const autoExportTimers = new Map<string, NodeJS.Timeout>();
 
+// Markdown exporter is loaded on first use: its module graph is not needed
+// for registration or first-turn recall. Failures are not cached.
+type ExporterModule = typeof import("./markdown-export/exporter.js");
+let exporterModulePromise: Promise<ExporterModule> | undefined;
+function loadExporter(): Promise<ExporterModule> {
+  exporterModulePromise ??= import("./markdown-export/exporter.js").catch((error) => {
+    exporterModulePromise = undefined;
+    throw error;
+  });
+  return exporterModulePromise;
+}
+
 function scheduleAutoExport(
   config: ReturnType<typeof loadConfig>["config"],
   env: NodeJS.ProcessEnv | undefined,
@@ -319,15 +318,19 @@ function scheduleAutoExport(
   if (existing) clearTimeout(existing);
   const timer = setTimeout(() => {
     autoExportTimers.delete(config.dataDir);
-    void exportMarkdown({
-      env,
-      filters: {
-        excludeToolResults: config.excludeToolResults,
-        privacy: config.privacy,
-      },
-    }).catch(() => {
-      // Auto-export is best effort and must not block memory writes.
-    });
+    void loadExporter()
+      .then(({ exportMarkdown }) =>
+        exportMarkdown({
+          env,
+          filters: {
+            excludeToolResults: config.excludeToolResults,
+            privacy: config.privacy,
+          },
+        }),
+      )
+      .catch(() => {
+        // Auto-export is best effort and must not block memory writes.
+      });
   }, AUTO_EXPORT_DEBOUNCE_MS);
   timer.unref?.();
   autoExportTimers.set(config.dataDir, timer);
@@ -526,12 +529,13 @@ function recordMemoryFailure(
 }
 
 /** Bounded DNA context for the current prompt; any failure fails open to null. */
-function dnaContextFor(
+async function dnaContextFor(
   ctx: ExtensionContext,
   dependencies: XpiMemoDependencies,
   prompt: string,
-): string | null {
+): Promise<string | null> {
   try {
+    const { buildDnaInjection } = await import("./dna/inject.ts");
     return buildDnaInjection({
       cwd: ctx.cwd,
       prompt,
@@ -593,6 +597,7 @@ async function executeDnaWrite(
   ctx: ExtensionContext,
   dependencies: XpiMemoDependencies,
 ) {
+  const { upsertDnaEntry } = await import("./dna/ingest.ts");
   const result = upsertDnaEntry({
     cwd: ctx.cwd,
     domain: params.domain,
@@ -942,24 +947,27 @@ function scheduleMentalModelRefresh(options: {
   const sessionId = l0.sessionId();
   if (!sessionId) return;
   const synthesis = mentalModelSynthesisFor(options.ctx, config);
-  void refreshMentalModels({
-    dataDir: config.dataDir,
-    definitions: MENTAL_MODEL_DEFINITIONS,
-    ledger: createMentalModelRefreshLedger({
-      sessionId,
-      statePath: join(config.dataDir, "mental-models", "refresh-ledger.json"),
-    }),
-    limits: DEFAULT_MENTAL_MODEL_REFRESH_LIMITS,
-    memo: options.memo,
-    projectBank: projectBankFor(options.ctx, options.dependencies),
-    read: createCliBankStateReader(options.dependencies.run),
-    runner: synthesis.runner,
-    isDefinitionEnabled: (definitionId) =>
-      isMentalModelDefinitionEnabled(config.mentalModelDefinitions, definitionId),
-    sessionId,
-    generator: synthesis.generator,
-    synthesisEnabled: config.mentalModelSynthesisEnabled,
-  })
+  void import("./mental-model/refresh.js")
+    .then(({ refreshMentalModels }) =>
+      refreshMentalModels({
+        dataDir: config.dataDir,
+        definitions: MENTAL_MODEL_DEFINITIONS,
+        ledger: createMentalModelRefreshLedger({
+          sessionId,
+          statePath: join(config.dataDir, "mental-models", "refresh-ledger.json"),
+        }),
+        limits: DEFAULT_MENTAL_MODEL_REFRESH_LIMITS,
+        memo: options.memo,
+        projectBank: projectBankFor(options.ctx, options.dependencies),
+        read: createCliBankStateReader(options.dependencies.run),
+        runner: synthesis.runner,
+        isDefinitionEnabled: (definitionId) =>
+          isMentalModelDefinitionEnabled(config.mentalModelDefinitions, definitionId),
+        sessionId,
+        generator: synthesis.generator,
+        synthesisEnabled: config.mentalModelSynthesisEnabled,
+      }),
+    )
     .then((results) => {
       for (const result of results) {
         const record = mentalModelRefreshRecord(result, options.trigger);
@@ -2156,6 +2164,7 @@ async function executeSleepTool(
         }),
       sleepMode === "mechanical"
         ? async () => {
+            const { exportMarkdown } = await loadExporter();
             const exported = await exportMarkdown({
               env,
               memoryOnly: true,
@@ -2538,6 +2547,7 @@ async function statusForContext(
     bankRows[projectBank] = projectStats?.working ?? null;
   const l0T1WriteEvents = await countL0T1WriteEvents(config.dataDir);
   const lifecycle = await lifecycleStatusFor(config.dataDir);
+  const { memoryProjectionStatusFor } = await loadExporter();
   const memoryProjection = memoryProjectionStatusFor(config.dataDir) ?? "unknown";
   // Task 3.3: the forget capability verdict is visible in status. Probing is
   // cached per process, so this stays a single extra CLI call at most.
@@ -2552,6 +2562,9 @@ async function statusForContext(
     run,
   });
   const feedback = summarizeFeedback(auditEntries);
+  const { buildMemoryDoctorReport, detectMemoryRootSurfaces } = await import(
+    "./doctor.ts"
+  );
   const doctor: MemoryDoctorReport = buildMemoryDoctorReport(
     {
       auditActions: auditEntries.map((entry) => entry.action),
@@ -2854,9 +2867,28 @@ async function recallForContext(
     context: null,
     statusLine: "",
   };
+  const stageMarks: Array<
+    [
+      string,
+      number,
+    ]
+  > = [
+    [
+      "entry",
+      Date.now(),
+    ],
+  ];
+  const markStage = (name: string): void => {
+    stageMarks.push([
+      name,
+      Date.now(),
+    ]);
+  };
   const runtime = createRuntime(ctx.cwd, dependencies, trustFor(ctx, dependencies));
+  markStage("runtime");
   // Task 1.3: auto-injection correlation across its audit events.
   const operationId = randomUUID();
+  const recallStartedAt = Date.now();
   surface.begin(policy === "active" ? "inject" : "recall");
   try {
     const decision = decideRecall(policy, query, runtime.config.paused);
@@ -2875,6 +2907,17 @@ async function recallForContext(
         : [
             query,
           ];
+    // Search and projection delivery are independent (delivery inputs are
+    // config/query/bank/session only); run them concurrently so first-turn
+    // latency is the max, not the sum. Delivery never rejects (internal catch).
+    const mentalPromise = mentalModelDeliveryFor({
+      config: runtime.config,
+      dependencies,
+      memo: mentalModelMemo,
+      projectBank: runtime.context.projectBank ?? null,
+      query,
+      sessionId: l0?.sessionId() ?? "",
+    });
     const outcomes = await Promise.all(
       queries.map((single) =>
         runtime.search
@@ -2887,11 +2930,13 @@ async function recallForContext(
           .catch(() => null),
       ),
     );
+    markStage("search");
     const usable = outcomes.filter(
       (outcome): outcome is SearchOutcome => outcome !== null,
     );
     if (usable.length === 0) {
       surface.fail();
+      await mentalPromise;
       return notRecalled;
     }
     const outcome = mergeSearchOutcomes(usable);
@@ -2899,14 +2944,8 @@ async function recallForContext(
     response.results = applyFeedbackToRecall(response.results, runtime.audit.list());
     // Task 4.4: bounded projection delivery runs before ordinary ranking, and
     // its covered source ids suppress rows the projection already represents.
-    const mentalModel = await mentalModelDeliveryFor({
-      config: runtime.config,
-      dependencies,
-      memo: mentalModelMemo,
-      projectBank: runtime.context.projectBank ?? null,
-      query,
-      sessionId: l0?.sessionId() ?? "",
-    });
+    const mentalModel = await mentalPromise;
+    markStage("mentalDelivery");
     const coarse = rankRecallResults(response.results, query, {
       charBudget: AUTO_INJECT_CHAR_BUDGET,
       excludeSourceIds: mentalModel?.coveredSourceIds ?? [],
@@ -2920,6 +2959,7 @@ async function recallForContext(
         ]
       : [];
     const safety = filterRecallEntries(rankedItems);
+    markStage("rankFilter");
     const injected = safety.items;
     const omittedCount = Math.min(
       999,
@@ -2927,11 +2967,34 @@ async function recallForContext(
     );
     // "backend queried with no hits" from "no backend executed" and feeds the
     // doctor's recall zero-hit streak.
+    const timingFile = process.env.XPI_MEMO_TIMING_FILE;
+    if (timingFile) {
+      try {
+        const stages: Record<string, number> = {};
+        for (let i = 1; i < stageMarks.length; i += 1) {
+          const prev = stageMarks[i - 1];
+          const cur = stageMarks[i];
+          if (!prev || !cur) continue;
+          stages[cur[0]] = cur[1] - prev[1];
+        }
+        appendFileSync(
+          timingFile,
+          `${JSON.stringify({
+            operationId,
+            at: new Date().toISOString(),
+            stages,
+          })}\n`,
+        );
+      } catch {
+        // Measurement only; never affect recall.
+      }
+    }
     for (let index = 0; index < queries.length; index += 1) {
       const single = outcomes[index];
       if (!single) continue;
       runtime.audit.record("recall", {
         backend: single.backendName ?? "none",
+        durationMs: Math.max(0, Date.now() - recallStartedAt),
         operationId,
         reason: queries[index] as string,
         resultCount: safety.items.length,
@@ -3264,6 +3327,7 @@ export default function xpiMemo(
         extractionModelName(ctx, dependencies.env),
       );
       const runtime = createRuntime(ctx.cwd, dependencies, trustFor(ctx, dependencies));
+      const { openConsole } = await import("./console.ts");
       await openConsole(
         ctx,
         status,
@@ -3566,6 +3630,7 @@ export default function xpiMemo(
         );
         return;
       }
+      const { exportMarkdown, validateExport } = await loadExporter();
       if (flags.includes("--validate")) {
         const validation = await validateExport(
           loadConfig({
@@ -3916,7 +3981,7 @@ export default function xpiMemo(
     ]
       .map((outcome) => outcome?.statusLine)
       .filter((line): line is string => typeof line === "string" && line.length > 0);
-    const dnaContext = dnaContextFor(ctx, dependencies, event.prompt);
+    const dnaContext = await dnaContextFor(ctx, dependencies, event.prompt);
     const contexts = [
       startupOutcome?.context,
       promptOutcome?.context,
@@ -3994,15 +4059,19 @@ export default function xpiMemo(
       // ponytail: fire-and-forget export — shutdown must not wait on a
       // multi-second full projection re-read. Ceiling: process exit mid-export
       // can duplicate daily entries; the next export converges (idempotent).
-      void exportMarkdown({
-        env: dependencies.env,
-        filters: {
-          excludeToolResults: config.excludeToolResults,
-          privacy: config.privacy,
-        },
-      }).catch(() => {
-        // Export failure must not block session shutdown.
-      });
+      void loadExporter()
+        .then(({ exportMarkdown }) =>
+          exportMarkdown({
+            env: dependencies.env,
+            filters: {
+              excludeToolResults: config.excludeToolResults,
+              privacy: config.privacy,
+            },
+          }),
+        )
+        .catch(() => {
+          // Export failure must not block session shutdown.
+        });
     }
     // Gated offline extraction (task 3.1): best-effort, bounded, never blocks
     // shutdown. Switching sessions must not wait on a model call, so this is
@@ -4246,6 +4315,7 @@ export default function xpiMemo(
               GLOBAL_BANK,
             ]),
           ];
+          const { runT1Delete } = await import("./deletion-lifecycle.js");
           const result = await runT1Delete({
             adapter: runtime.adapter,
             audit: runtime.audit,
@@ -4255,6 +4325,7 @@ export default function xpiMemo(
             l0: l0ForHooks(),
             memoryId: params.memoryId,
           });
+          const { exportMarkdown } = await loadExporter();
           const projection =
             result.status === "deleted"
               ? await exportMarkdown({

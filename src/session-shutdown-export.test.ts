@@ -92,7 +92,11 @@ describe("session_shutdown export non-blocking", () => {
       }),
     ]);
     expect(outcome).toBe("resolved");
-    expect(exporterControl.release).toBeTypeOf("function");
+    // The exporter module now loads lazily on first use, so the export
+    // starts a few ticks after the handler resolves; wait for it to begin.
+    await vi.waitFor(() => {
+      expect(exporterControl.release).toBeTypeOf("function");
+    });
 
     exporterControl.release?.();
     await handlerPromise;

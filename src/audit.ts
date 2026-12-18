@@ -54,7 +54,7 @@ export interface AuditMetadata {
   definitionIds?: string[];
   /** First 12 hex chars of a source digest; never a digest body. */
   digestPrefix?: string;
-  /** Bounded wall-clock duration of one refresh attempt. */
+  /** Bounded wall-clock duration of one refresh attempt or injection recall. */
   durationMs?: number;
   evidenceType?: EvidenceType;
   /** Bounded verbatim excerpt of a verified repository fact (stabilize change, task 4.1). */

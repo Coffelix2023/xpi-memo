@@ -139,7 +139,11 @@ interface RegisteredEvent {
   name: string;
 }
 
-function loadExtension(options: { dataDir: string; run: MnemosyneRunner }): {
+function loadExtension(options: {
+  dataDir: string;
+  run: MnemosyneRunner;
+  env?: Record<string, string>;
+}): {
   events: RegisteredEvent[];
 } {
   const events: RegisteredEvent[] = [];
@@ -165,6 +169,7 @@ function loadExtension(options: { dataDir: string; run: MnemosyneRunner }): {
       XPI_MEMO_MENTAL_MODEL_SYNTHESIS_ENABLED: "false",
       XPI_MEMO_OFFLINE_EXTRACTION_ENABLED: "false",
       XPI_MEMO_RECALL_POLICY: "active",
+      ...options.env,
     },
     resolveProjectIdentity: () => null,
   });
@@ -389,5 +394,59 @@ describe("mental-model delivery wiring (task 4.4)", () => {
 
     expect(content).not.toContain(PROJECTION_CONTENT);
     expect(content).not.toContain("[derived mental model");
+  });
+  it("concurrent delivery leaves no persistent writes when search degrades", async () => {
+    const dir = dataDir();
+    writeFileSync(join(dir, "mnemosyne.db"), "not-a-real-db");
+    const { run: backendRun } = backend();
+    let exportCalls = 0;
+    const run: MnemosyneRunner = async (args, options) => {
+      if (args[0] === "recall") throw new Error("backend down");
+      if (args[0] === "export") exportCalls += 1;
+      return backendRun(args, options);
+    };
+    await seedFreshProjection({
+      dataDir: dir,
+      definition: definition(USER_WORKING_STYLE_ID),
+      run: backendRun,
+    });
+    const { events } = loadExtension({
+      dataDir: dir,
+      run,
+      // Primary backend is mnemosyne; its recall throws below and the
+      // selector degrades through its fallback chain with empty results.
+      env: {
+        XPI_MEMO_SEARCH_BACKEND: "mnemosyne",
+      },
+    });
+    await fireHook(events, "input", ctx(), {
+      source: "interactive",
+      text: "hello",
+      type: "input",
+    });
+    const snapshotTree = (root: string): Record<string, string> => {
+      const out: Record<string, string> = {};
+      const walk = (rel: string): void => {
+        for (const entry of readdirSync(join(root, rel), {
+          withFileTypes: true,
+        })) {
+          const child = rel ? `${rel}/${entry.name}` : entry.name;
+          if (entry.isDirectory()) walk(child);
+          else out[child] = readFileSync(join(root, child), "utf8");
+        }
+      };
+      walk("");
+      return out;
+    };
+    const before = {
+      mentalModels: snapshotTree(join(dir, "mental-models")),
+    };
+    await beforeAgentStart(events, ctx(), RELEVANT_PROMPT);
+    // Empty-search early return discards the concurrently computed delivery.
+    // Search degrades (mnemosyne throws, fallback returns empty): the
+    // concurrently computed delivery may inject as before, but must not
+    // persist anything beyond the expected audit trail.
+    expect(exportCalls).toBeGreaterThan(0);
+    expect(snapshotTree(join(dir, "mental-models"))).toEqual(before.mentalModels);
   });
 });

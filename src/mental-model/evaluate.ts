@@ -56,67 +56,72 @@ export interface MentalModelEvaluation {
 export async function evaluateMentalModels(
   options: MentalModelEvaluationOptions,
 ): Promise<MentalModelEvaluation[]> {
-  const evaluations: MentalModelEvaluation[] = [];
-  for (const definition of options.definitions) {
-    const target = resolveMentalModelTarget({
-      dataDir: options.dataDir,
-      definition,
-      projectBank: options.projectBank,
-    });
-    if (!target) continue;
-
-    const projectionRead = readMentalModelProjection(target.path);
-    const projection = projectionRead.ok ? projectionRead.projection : null;
-    // A missing or payload-less record, or one stamped with another definition
-    // version, already decides the state. Skipping the bank read there keeps a
-    // default installation (no projections yet) from paying a bounded bank
-    // export on every session's first prompt.
-    const needsDigest =
-      projection !== null &&
-      projection.sourceDigest !== "" &&
-      projection.definitionVersion === definition.version;
-
-    let sourceRead: MentalModelSourceRead | null = null;
-    if (needsDigest) {
-      const memoKey = mentalModelMemoKey(target.owner.key, definition.id);
-      const cached = options.memo.get(options.sessionId, memoKey);
-      sourceRead = cached
-        ? {
-            evaluation: cached,
-            ok: true,
-          }
-        : await readMentalModelSources({
-            bank: mentalModelOwnerBank(target.owner),
-            dataDir: options.dataDir,
-            definition,
-            owner: target.owner,
-            read: options.read,
-          });
-      if (sourceRead.ok)
-        options.memo.set(options.sessionId, memoKey, sourceRead.evaluation);
-    }
-
-    const readFailed = !projectionRead.ok || (sourceRead !== null && !sourceRead.ok);
-    const sourceDigest = sourceRead?.ok ? sourceRead.evaluation.digest : null;
-
-    evaluations.push({
-      definition,
-      freshness: mentalModelFreshness({
+  // Definitions evaluate independently (distinct owners/banks and memo
+  // keys); their bounded bank reads run concurrently instead of serially.
+  const evaluated = await Promise.all(
+    options.definitions.map(async (definition) => {
+      const target = resolveMentalModelTarget({
+        dataDir: options.dataDir,
         definition,
-        digestNotRequired: !needsDigest,
-        enabled: options.isDefinitionEnabled(definition.id),
-        evaluation: sourceRead?.ok ? sourceRead.evaluation : null,
+        projectBank: options.projectBank,
+      });
+      if (!target) return null;
+
+      const projectionRead = readMentalModelProjection(target.path);
+      const projection = projectionRead.ok ? projectionRead.projection : null;
+      // A missing or payload-less record, or one stamped with another definition
+      // version, already decides the state. Skipping the bank read there keeps a
+      // default installation (no projections yet) from paying a bounded bank
+      // export on every session's first prompt.
+      const needsDigest =
+        projection !== null &&
+        projection.sourceDigest !== "" &&
+        projection.definitionVersion === definition.version;
+
+      let sourceRead: MentalModelSourceRead | null = null;
+      if (needsDigest) {
+        const memoKey = mentalModelMemoKey(target.owner.key, definition.id);
+        const cached = options.memo.get(options.sessionId, memoKey);
+        sourceRead = cached
+          ? {
+              evaluation: cached,
+              ok: true,
+            }
+          : await readMentalModelSources({
+              bank: mentalModelOwnerBank(target.owner),
+              dataDir: options.dataDir,
+              definition,
+              owner: target.owner,
+              read: options.read,
+            });
+        if (sourceRead.ok)
+          options.memo.set(options.sessionId, memoKey, sourceRead.evaluation);
+      }
+
+      const readFailed = !projectionRead.ok || (sourceRead !== null && !sourceRead.ok);
+      const sourceDigest = sourceRead?.ok ? sourceRead.evaluation.digest : null;
+
+      return {
+        definition,
+        freshness: mentalModelFreshness({
+          definition,
+          digestNotRequired: !needsDigest,
+          enabled: options.isDefinitionEnabled(definition.id),
+          evaluation: sourceRead?.ok ? sourceRead.evaluation : null,
+          owner: target.owner,
+          projection,
+          readFailed,
+          sourceDigest,
+        }),
         owner: target.owner,
+        path: target.path,
         projection,
-        readFailed,
-        sourceDigest,
-      }),
-      owner: target.owner,
-      path: target.path,
-      projection,
-    });
-  }
-  return evaluations;
+      };
+    }),
+  );
+  return evaluated.filter(
+    (evaluation): evaluation is MentalModelEvaluation => evaluation !== null,
+  );
 }
 
 /**
